@@ -54,11 +54,14 @@ jobs:
             VER="${{ inputs.version }}"
           elif [[ "${{ github.ref_type }}" == "tag" ]]; then
             VER="${GITHUB_REF_NAME#v}"
+          elif [[ "${{ github.event_name }}" == "push" ]]; then
+            BASE_VER=$(grep -E '^version=' gradle.properties | head -n1 | cut -d= -f2 | tr -d '\r')
+            VER="${BASE_VER}-b${{ github.run_number }}"
           else
             VER=$(grep -E '^version=' gradle.properties | head -n1 | cut -d= -f2 | tr -d '\r')
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
-          if [[ "${{ github.ref_type }}" == "tag" || ( "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.create_release }}" == "true" ) ]]; then
+          if [[ "${{ github.event_name }}" == "push" || ( "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.create_release }}" == "true" ) ]]; then
             echo "should_release=true" >> "$GITHUB_OUTPUT"
           else
             echo "should_release=false" >> "$GITHUB_OUTPUT"
