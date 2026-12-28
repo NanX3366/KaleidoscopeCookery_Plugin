@@ -118,7 +118,6 @@ final class TeaBannerController extends BlockEntityController {
     }
     @Override public void loadCustomData(CompoundTag tag) {
         content = TeaBannerState.fromBlock(tag);
-        facing = Direction.NORTH;
         String raw = tag.getString(FACING_KEY);
         if (raw != null && !raw.isEmpty()) {
             try {

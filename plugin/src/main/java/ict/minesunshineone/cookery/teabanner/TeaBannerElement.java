@@ -22,7 +22,7 @@ final class TeaBannerElement implements BlockEntityElement {
         var kind = TeaBannerBehavior.wall(state) ? "wall" : "floor";
         var center = new WorldPosition(null, entity.pos.x()+.5, entity.pos.y()+.5, entity.pos.z()+.5);
         var content = controller.content();
-        // Models already contain the south-facing original pose and are normalized at quarter scale.
+        // Models are baked at full scale from the exact south-facing original pose.
         int yaw = switch (controller.facing()) {
             case WEST -> -90; case NORTH -> 180; case EAST -> 90; default -> 0;
         };

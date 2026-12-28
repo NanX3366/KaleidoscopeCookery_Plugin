@@ -44,8 +44,10 @@ public final class SourceDishItemBehavior extends BlockItemBehavior {
         finally { if (previous == null) active.remove(); else active.set(previous); }
     }
     @Override protected ImmutableBlockState updateBlockStateProperties(ImmutableBlockState state, Item item) {
-        state = state.with(state.<Integer>getProperty("bites"), 0);
-        return WideDishStructure.wide(state) ? state.with(state.<Integer>getProperty("position"), 1) : state;
+        var bites = state.<Integer>getProperty("bites");
+        if (bites != null) state = state.with(bites, 0);
+        var position = state.<Integer>getProperty("position");
+        return WideDishStructure.wide(state) && position != null ? state.with(position, 1) : state;
     }
     @Override protected boolean canPlace(BlockPlaceContext context, ImmutableBlockState state) {
         return fitsOther(context, state, true) && super.canPlace(context, state);
