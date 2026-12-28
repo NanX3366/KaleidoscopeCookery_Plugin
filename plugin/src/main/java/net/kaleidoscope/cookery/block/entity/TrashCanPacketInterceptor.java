@@ -7,23 +7,18 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.ChannelPromise;
-import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import net.kaleidoscope.lib.compat.NmsCompat;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.plugin.network.BukkitNetworkManager;
 import net.momirealms.craftengine.bukkit.util.ItemStackUtils;
 import net.momirealms.craftengine.core.entity.player.Player;
-import net.momirealms.craftengine.core.util.VersionHelper;
 import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundContainerSetContentPacketProxy;
 import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundContainerSetSlotPacketProxy;
 import net.momirealms.craftengine.proxy.minecraft.network.protocol.game.ClientboundSetEquipmentPacketProxy;
 import net.momirealms.craftengine.proxy.minecraft.world.entity.EquipmentSlotProxy;
-import net.momirealms.craftengine.proxy.minecraft.world.entity.PositionMoveRotationProxy;
-import net.momirealms.craftengine.proxy.minecraft.world.phys.Vec3Proxy;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -38,94 +33,8 @@ final class TrashCanPacketInterceptor {
     private static final int HELMET_SLOT = 5;
     private static final String HELMET_REWRITER = "kaleidoscopecookery_trashcan_helmet";
     private static final String TELEPORT_BLOCKER = "kaleidoscopecookery_trashcan_spectate";
-    private static final System.Logger POSITION_LOGGER =
-            System.getLogger(TrashCanPacketInterceptor.class.getName() + ".position");
-
-    // 位置包固定 id=-1：服务端 awaitingTeleport 恒为非负整数，客户端回传的确认包会被直接忽略（183: return）
-    // 同时服务端自身未进入 awaitingPositionFromClient 状态，不会因此卡住玩家后续正常移动包处理
-    private static volatile Constructor<?> positionPacketConstructor;
-    private static volatile boolean positionConstructorModern;
-    private static volatile Object rotationRelatives;
 
     private TrashCanPacketInterceptor() { }
-
-    /**
-     * 仅拉回玩家坐标、保持玩家当前 yaw/pitch 不变的位置同步包（不触发 Bukkit PlayerTeleportEvent）。
-     * 1.21.1 使用 (int, double x3, float x2, Set, [boolean])，1.21.2+ 使用 (int, PositionMoveRotation, Set, [boolean])。
-     */
-    static void sendPositionPin(org.bukkit.entity.Player player, double x, double y, double z) {
-        try {
-            Constructor<?> ctor = ensurePositionPacketBinding();
-            Object packet;
-            if (positionConstructorModern) {
-                Object pmr = PositionMoveRotationProxy.INSTANCE.newInstance(
-                        Vec3Proxy.INSTANCE.newInstance(x, y, z), Vec3Proxy.ZERO, 0f, 0f);
-                Object[] args = ctor.getParameterCount() == 4
-                        ? new Object[] { -1, pmr, rotationRelatives, false }
-                        : new Object[] { -1, pmr, rotationRelatives };
-                packet = ctor.newInstance(args);
-            } else {
-                Object[] args = ctor.getParameterCount() == 8
-                        ? new Object[] { -1, x, y, z, 0f, 0f, rotationRelatives, false }
-                        : new Object[] { -1, x, y, z, 0f, 0f, rotationRelatives };
-                packet = ctor.newInstance(args);
-            }
-            BukkitAdaptor.adapt(player).sendPacket(packet, false);
-        } catch (Throwable error) {
-            POSITION_LOGGER.log(System.Logger.Level.WARNING, "Failed to send trash can position pin packet", error);
-        }
-    }
-
-    private static Constructor<?> ensurePositionPacketBinding() throws ReflectiveOperationException {
-        Constructor<?> cached = positionPacketConstructor;
-        if (cached != null) {
-            return cached;
-        }
-        synchronized (TrashCanPacketInterceptor.class) {
-            if (positionPacketConstructor != null) {
-                return positionPacketConstructor;
-            }
-            boolean modern = VersionHelper.isOrAbove1_21_2;
-            Class<?> packetClass = Class.forName("net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket");
-            Class<?> relEnum = findClass("net.minecraft.world.entity.Relative");
-            if (relEnum == null) {
-                relEnum = Class.forName("net.minecraft.world.entity.RelativeMovement");
-            }
-            Object yRotRel = relEnum.getField("Y_ROT").get(null);
-            Object xRotRel = relEnum.getField("X_ROT").get(null);
-            Set<Object> relSet = Set.of(yRotRel, xRotRel);
-
-            Constructor<?> found = null;
-            for (Constructor<?> c : packetClass.getConstructors()) {
-                Class<?>[] p = c.getParameterTypes();
-                if (p.length < 3 || p[0] != int.class) continue;
-                if (modern && (p.length == 3 || p.length == 4) && p[2] == Set.class
-                        && p[1].getName().equals("net.minecraft.world.entity.PositionMoveRotation")) {
-                    found = c;
-                    break;
-                }
-                if (!modern && (p.length == 7 || p.length == 8) && p[1] == double.class && p[6] == Set.class) {
-                    found = c;
-                    break;
-                }
-            }
-            if (found == null) {
-                throw new NoSuchMethodException("ClientboundPlayerPositionPacket compatible constructor not found");
-            }
-            positionConstructorModern = modern;
-            rotationRelatives = relSet;
-            positionPacketConstructor = found;
-            return found;
-        }
-    }
-
-    private static Class<?> findClass(String name) {
-        try {
-            return Class.forName(name);
-        } catch (ClassNotFoundException e) {
-            return null;
-        }
-    }
 
     static void sendFakeHelmet(org.bukkit.entity.Player player, ItemStack helmet) {
         Object nmsHelmet = ItemStackUtils.unwrap(helmet);
