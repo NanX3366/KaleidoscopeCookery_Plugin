@@ -1,0 +1,12 @@
+recipes:
+  #稻草床（三个稻草捆横排合成四个稻草床，同原版模组配方）
+  kaleidoscopecookery:straw_bed:
+    type: shaped
+    category: building
+    pattern:
+      - XXX
+    ingredients:
+      X: "kaleidoscopecookery:straw_block"
+    result:
+      id: "kaleidoscopecookery:straw_bed"
+      count: 4

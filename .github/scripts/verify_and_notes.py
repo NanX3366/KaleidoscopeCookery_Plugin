@@ -246,10 +246,19 @@ def main() -> None:
 
     changelog_md, compare_line = collect_changelog(tag_name, repo_slug)
     # Prefer operator-facing notes for a tagged version; keep commit history as a fallback.
+    curated_applied = False
     if re.fullmatch(r"v[0-9]+(?:[.][0-9]+){2}", tag_name):
         curated = Path(__file__).resolve().parents[1] / "release-notes" / f"{tag_name}.md"
         if curated.is_file():
             changelog_md = curated.read_text(encoding="utf-8").strip()
+            curated_applied = True
+    # Append curated cumulative fix notes for auto/manual builds without a formal version file.
+    if not curated_applied:
+        cumulative = Path(__file__).resolve().parents[1] / "release-notes" / "cumulative-fixes.md"
+        if cumulative.is_file():
+            extra = cumulative.read_text(encoding="utf-8").strip()
+            if extra:
+                changelog_md = (changelog_md + "\n\n" + extra).strip()
     notes = f"""# {display_name} `{tag_name}`
 
 ## 变更日志 / Changelog
