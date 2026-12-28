@@ -17,12 +17,11 @@ import org.bukkit.event.world.GenericGameEvent;
 
 public class TrashCanListener implements Listener {
 
-    // 观察者左键实体最终会尝试切换旁观目标。Netty 层会直接丢弃对应数据包，
-    // 这里再在 Paper 的状态切换入口兜底，避免管线结构变化或其它插件主动切换目标时脱离垃圾桶相机。
+    // 桶内不绑定任何旁观目标实体，所有试图绑定旁观目标的行为一律取消，防止视角被外部实体锁死
     @EventHandler
     public void onStartSpectating(PlayerStartSpectatingEntityEvent event) {
         TrashCanController ctrl = TrashCanController.byOccupant(event.getPlayer().getUniqueId());
-        if (ctrl != null && !ctrl.isCamera(event.getNewSpectatorTarget())) {
+        if (ctrl != null) {
             event.setCancelled(true);
         }
     }

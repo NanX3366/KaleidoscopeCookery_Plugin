@@ -39,7 +39,6 @@ import org.bukkit.Particle;
 import org.bukkit.SoundCategory;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Mob;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -114,7 +113,8 @@ public class TrashCanController extends FurnitureController {
     private static final Map<UUID, TrashCanController> BY_OCCUPANT = new ConcurrentHashMap<>();
 
     private static final double CAMERA_EYE_Y = 0.9;
-    private static final float VIEW_PITCH = 0f;
+    // 位置偏离桶内眼位超过 2cm 才发位置包拉回（平方距离阈值 0.02^2），yaw/pitch 完全交给玩家鼠标
+    private static final double POSITION_PIN_TOLERANCE_SQ = 0.0004;
 
     // 重发间隔 客户端预测性挪走假头盔后最多这么久遮罩就回来
     private static final int HELMET_RESEND_INTERVAL = 10;
@@ -180,7 +180,7 @@ public class TrashCanController extends FurnitureController {
     private boolean animating;
     private boolean removed;
     // Identity fences delayed callbacks, even if the same player immediately re-enters.
-    private record Seat(org.bukkit.entity.Player player, GameMode mode, Entity camera, Location exit) { }
+    private record Seat(org.bukkit.entity.Player player, GameMode mode, Location eye, Location exit) { }
     private volatile Seat seat;
     private final TrashCanBehavior behavior;
     // 占用期的假头盔恒定 进桶时算一次 别每 10 tick 重建一个物品
@@ -207,11 +207,6 @@ public class TrashCanController extends FurnitureController {
 
     public boolean isOccupied() {
         return seat != null;
-    }
-
-    public boolean isCamera(Entity entity) {
-        Seat current = seat;
-        return current != null && current.camera == entity;
     }
 
     public float facingDegrees() {
@@ -368,21 +363,21 @@ public class TrashCanController extends FurnitureController {
         int bx = (int) Math.floor(p.x);
         int by = (int) Math.floor(p.y);
         int bz = (int) Math.floor(p.z);
-        Location camLoc = new Location(world,
-                bx + 0.5, by + CAMERA_EYE_Y, bz + 0.5, facingDegrees(), VIEW_PITCH);
-
-        ItemDisplay display = world.spawn(camLoc, ItemDisplay.class, d -> {
-            d.setPersistent(false);
-            d.setGravity(false);
-        });
-        if (!Bukkit.isOwnedByCurrentRegion(display) || !display.isValid() || !Bukkit.isOwnedByCurrentRegion(player)
+        Location eyeLoc = new Location(world, bx + 0.5, by + CAMERA_EYE_Y, bz + 0.5,
+                player.getYaw(), player.getPitch());
+        if (!Bukkit.isOwnedByCurrentRegion(player)
                 || !player.isOnline() || player.getWorld() != world || seat != null || !isRegisteredAtBlock()
-                || !KaleidoscopeCookeryPlugin.instance().features().enabled("furniture-seating")
-                || BY_OCCUPANT.putIfAbsent(player.getUniqueId(), this) != null) {
-            SafeScheduler.runEntity(KaleidoscopeCookeryPlugin.instance(), display, display::remove);
+                || !KaleidoscopeCookeryPlugin.instance().features().enabled("furniture-seating")) {
             return;
         }
-        Seat gen = new Seat(player, player.getGameMode(), display, new Location(world, bx + 0.5, by + 1.0, bz + 0.5));
+        // 若进入前已在旁观某个实体，先解绑再登记占用，避免 onStopSpectating 立即把玩家踢出桶
+        if (player.getSpectatorTarget() != null) {
+            player.setSpectatorTarget(null);
+        }
+        if (BY_OCCUPANT.putIfAbsent(player.getUniqueId(), this) != null) {
+            return;
+        }
+        Seat gen = new Seat(player, player.getGameMode(), eyeLoc, new Location(world, bx + 0.5, by + 1.0, bz + 0.5));
         this.seat = gen;
         markRestoreState(player, gen.mode);
         TrackedLivingEffect tracker = seatTracker;
@@ -394,20 +389,15 @@ public class TrashCanController extends FurnitureController {
             exit();
             return;
         }
+        // 进桶只做这一次性归位，之后位置纠正走相对旋转的位置包，不再锁定鼠标视角
+        player.teleport(eyeLoc.clone());
+        TrashCanPacketInterceptor.sendPositionPin(player, eyeLoc.getX(), eyeLoc.getY(), eyeLoc.getZ());
         // 旁观下客户端点背包不发包给服务端 服务端不知道也就不发纠正包
         // 这种纯客户端的错位只能靠定时重发盖回去
         TrashCanPacketInterceptor.addHelmetRewriter(player, helmetStack());
         scheduleHelmetResend(gen, player);
-        Entity cam = gen.camera;
         TrashCanPacketInterceptor.addTeleportBlocker(player);
-        FoliaUtil.runLater(() -> {
-            if (seat == gen && player.isOnline() && player.getGameMode() == GameMode.SPECTATOR
-                    && Bukkit.isOwnedByCurrentRegion(cam) && cam.isValid() && player.getWorld() == cam.getWorld()) {
-                player.setSpectatorTarget(cam);
-            } else if (seat == gen) {
-                exit();
-            }
-        }, null, 1L, player);
+        FoliaUtil.runLater(() -> pinEyePosition(gen, player), null, 1L, player);
 
         element.setItemsHidden(true);
         clearNearbyHostility(player);
@@ -449,9 +439,8 @@ public class TrashCanController extends FurnitureController {
         if (seat != gen || !player.isOnline()) {
             return;
         }
-        // 相机可能被 /kill 或别的插件清掉 一旦没了玩家就永久留在无锁定的自由旁观 能穿墙透视
-        // 占用期只有这一条循环在跑 自检就挂在它身上
-        if (!isSpectatingCamera(gen, player)) {
+        // 不再绑定假相机实体，无需检查相机是否被 /kill；只校验仍处于桶内旁观模式与同一世界
+        if (!isInBinSpectator(gen, player)) {
             exit();
             return;
         }
@@ -460,11 +449,24 @@ public class TrashCanController extends FurnitureController {
                 () -> occupancyTick(gen, player), null, HELMET_RESEND_INTERVAL, player);
     }
 
-    private boolean isSpectatingCamera(Seat gen, org.bukkit.entity.Player player) {
-        Entity cam = gen.camera;
-        return Bukkit.isOwnedByCurrentRegion(cam) && cam.isValid()
-                && player.getGameMode() == GameMode.SPECTATOR
-                && player.getSpectatorTarget() == cam;
+    // 逐 tick 把玩家坐标钉在桶内眼位：旋转标志是相对旋转且增量为 0，鼠标视角不被改写，也不穿墙透视
+    private void pinEyePosition(Seat gen, org.bukkit.entity.Player player) {
+        if (seat != gen || !player.isOnline() || !Bukkit.isOwnedByCurrentRegion(player)) {
+            return;
+        }
+        if (!isInBinSpectator(gen, player)) {
+            exit();
+            return;
+        }
+        if (player.getLocation().distanceSquared(gen.eye) > POSITION_PIN_TOLERANCE_SQ) {
+            TrashCanPacketInterceptor.sendPositionPin(player, gen.eye.getX(), gen.eye.getY(), gen.eye.getZ());
+        }
+        FoliaUtil.runLater(() -> pinEyePosition(gen, player), null, 1L, player);
+    }
+
+    private boolean isInBinSpectator(Seat gen, org.bukkit.entity.Player player) {
+        return player.getWorld() == gen.eye.getWorld()
+                && player.getGameMode() == GameMode.SPECTATOR;
     }
 
     // 占用待机 盖子定格微抬 眼睛冒出 然后开始微动循环
@@ -614,11 +616,7 @@ public class TrashCanController extends FurnitureController {
     }
 
     private void clearSeat(Seat current, boolean shutdown) {
-        var owner = shutdown ? Bukkit.getPluginManager().getPlugin("CraftEngine") : KaleidoscopeCookeryPlugin.instance();
-        // Retirement and chunk unloading can run inside entity removal; defer world mutations.
-        if (shutdown && !FoliaUtil.isFolia()) current.camera.remove();
-        else SafeScheduler.runEntity(owner, current.camera, current.camera::remove);
-        if (!shutdown && current.exit.isWorldLoaded()) SafeScheduler.runRegion(owner, current.exit, () -> {
+        if (!shutdown && current.exit.isWorldLoaded()) SafeScheduler.runRegion(KaleidoscopeCookeryPlugin.instance(), current.exit, () -> {
             if (seat != null || !isRegisteredAtBlock()) return;
             sendToTracked(element.openFrameMeta(0f, 0f, 5));
             sendToTracked(element.eyeMeta(0f, 0f, 5));
