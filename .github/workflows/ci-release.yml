@@ -50,15 +50,22 @@ jobs:
         id: meta
         shell: bash
         run: |
+          BASE_VER=$(grep -E '^version=' gradle.properties | head -n1 | cut -d= -f2 | tr -d '\r')
+          echo "base_version=${BASE_VER}" >> "$GITHUB_OUTPUT"
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ inputs.version }}" ]]; then
             VER="${{ inputs.version }}"
           elif [[ "${{ github.ref_type }}" == "tag" ]]; then
             VER="${GITHUB_REF_NAME#v}"
           elif [[ "${{ github.event_name }}" == "push" ]]; then
-            BASE_VER=$(grep -E '^version=' gradle.properties | head -n1 | cut -d= -f2 | tr -d '\r')
-            VER="${BASE_VER}-b${{ github.run_number }}"
+            # Small version = our own maintenance count on this official baseline (restarts at b1 per BASE_VER).
+            BASE_SHA=$(git log -1 --format=%H -S "version=${BASE_VER}" -- gradle.properties)
+            if [[ -z "${BASE_SHA}" ]]; then
+              BASE_SHA=$(git rev-list --max-parents=0 HEAD)
+            fi
+            MAINT=$(( $(git rev-list --count "${BASE_SHA}..HEAD") + 1 ))
+            VER="${BASE_VER}-b${MAINT}"
           else
-            VER=$(grep -E '^version=' gradle.properties | head -n1 | cut -d= -f2 | tr -d '\r')
+            VER="${BASE_VER}"
           fi
           echo "version=${VER}" >> "$GITHUB_OUTPUT"
           if [[ "${{ github.event_name }}" == "push" || ( "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.create_release }}" == "true" ) ]]; then
@@ -83,11 +90,12 @@ jobs:
         run: |
           chmod +x gradlew
           VER="${{ steps.meta.outputs.version }}"
+          LIB_VER="${{ steps.meta.outputs.base_version }}"
           mkdir -p dist-release
           ./gradlew build \
             -PserverDir="${{ runner.temp }}/ci-server" \
             -Pversion="${VER}" \
-            -PlibVersion="${VER}" \
+            -PlibVersion="${LIB_VER}" \
             -PincludeResourcePack=true \
             --no-daemon --no-configuration-cache
           cp "plugin/build/libs/KaleidoscopeCookeryPlugin-${VER}.jar" "dist-release/KaleidoscopeCookeryPlugin-${VER}.jar"
@@ -95,7 +103,7 @@ jobs:
           ./gradlew :plugin:shadowJar \
             -PserverDir="${{ runner.temp }}/ci-server" \
             -Pversion="${VER}" \
-            -PlibVersion="${VER}" \
+            -PlibVersion="${LIB_VER}" \
             -PincludeResourcePack=false \
             --no-daemon --no-configuration-cache
           cp "plugin/build/libs/KaleidoscopeCookeryPlugin-${VER}.jar" "dist-release/KaleidoscopeCookeryPlugin-${VER}-slim.jar"
