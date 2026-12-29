@@ -97,6 +97,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
 
     public int campfireStackHeight = Integer.MAX_VALUE;
     public int stoveStackHeight = Integer.MAX_VALUE;
+    public int maxStackHeight = 8;
     public int cookingTime = 200;
     public int particleInterval = 20;
     public int particleCount = 3;
@@ -469,13 +470,13 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         Object belowPos = LocationUtils.below(LocationUtils.toBlockPos(stackBottom(level, anyPos)));
         Object belowState = BlockGetterProxy.INSTANCE.getBlockState(nmsLevel, belowPos);
         ImmutableBlockState belowCustom = BlockStateUtils.getOptionalCustomBlockState(belowState).orElse(null);
+        int cap = this.maxStackHeight;
         if (belowCustom != null && belowCustom.owner().value().id().equals(STOVE_BLOCK_KEY)) {
-            return stoveStackHeight;
+            cap = Math.min(cap, this.stoveStackHeight);
+        } else if (HeatSourceUtils.isHeatSource(nmsLevel, belowPos)) {
+            cap = Math.min(cap, this.campfireStackHeight);
         }
-        if (HeatSourceUtils.isHeatSource(nmsLevel, belowPos)) {
-            return campfireStackHeight;
-        }
-        return Integer.MAX_VALUE;
+        return Math.max(1, cap);
     }
 
     private InteractionResult placeSteamer(BlockPlaceContext context) {
@@ -710,7 +711,11 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
         if ((prefilled && portable) || (prefilled && SourcePrefilledSteamer.prepare(item) == null) || (portable && SteamerLayerItem.read(item) == null)) return null;
         boolean marked = prefilled || portable;
         BlockPos clickedPos = context.getClickedPos();
-        ImmutableBlockState existingState = context.getLevel().getBlock(clickedPos).customBlockState();
+        World ceLevel = context.getLevel();
+        // 无论合并 bottom->double、在顶部新放半格还是走副手/普通方块放置路径，
+        // 新放 1 个蒸笼都会使该柱总层数 +1（bottom=1 层、double=2 层），统一拦截超过上限的堆叠。
+        if (stackLayerCount(ceLevel, clickedPos) + 1 > stackHeightCap(ceLevel, clickedPos)) return null;
+        ImmutableBlockState existingState = ceLevel.getBlock(clickedPos).customBlockState();
 
         // A filled stack may only replace a half through the transactional branch that keeps its existing slots.
         if (existingState != null && existingState.owner().value() == super.blockDefinition) {
@@ -875,6 +880,7 @@ public final class SteamerBehavior extends WaterloggedBlockBehavior implements E
             behavior.cookingTime = BehaviorConfig.getInt(section, behavior.cookingTime, "cooking_time", "cooking-time");
             behavior.campfireStackHeight = BehaviorConfig.getInt(section, behavior.campfireStackHeight, "campfire_stack_height", "campfire-stack-height");
             behavior.stoveStackHeight = BehaviorConfig.getInt(section, behavior.stoveStackHeight, "stove_stack_height", "stove-stack-height");
+            behavior.maxStackHeight = Math.max(1, BehaviorConfig.getInt(section, behavior.maxStackHeight, "max_stack_height", "max-stack-height"));
             behavior.particleInterval = BehaviorConfig.getInt(section, behavior.particleInterval, "particle_interval", "particle-interval");
             behavior.particleCount = BehaviorConfig.getInt(section, behavior.particleCount, "particle_count", "particle-count");
             return behavior;

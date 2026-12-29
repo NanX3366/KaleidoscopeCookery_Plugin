@@ -1064,8 +1064,9 @@ behaviors:
 behaviors:
   - type: kaleidoscopecookery:steamer
     cooking_time: 200            # 每个食材蒸熟所需 tick
-    campfire_stack_height: 8     # 在篝火等热源上最多叠几层
-    stove_stack_height: 16       # 在炉灶上最多叠几层
+    max_stack_height: 8          # 蒸笼最大堆叠层数（按半格层数计，bottom=1、double=2），所有位置通用上限
+    campfire_stack_height: 8     # 在篝火等热源上的堆叠上限（与 max_stack_height 取更小值，不会超过 max_stack_height）
+    stove_stack_height: 8        # 在炉灶上的堆叠上限（与 max_stack_height 取更小值，不会超过 max_stack_height）
     particle_interval: 20
     particle_count: 3
 ```

@@ -39,6 +39,8 @@ items:
         behaviors:
           - type: kaleidoscopecookery:steamer
             cooking_time: 1200
+            # 蒸笼最大堆叠层数（按半格蒸笼层数计算：bottom 为 1 层、double 为 2 层），地面/炉灶/热源通用上限
+            max_stack_height: 8
           - type: kaleidoscopecookery:stacked_extra_drop
             extra_drops:
               - property: type
