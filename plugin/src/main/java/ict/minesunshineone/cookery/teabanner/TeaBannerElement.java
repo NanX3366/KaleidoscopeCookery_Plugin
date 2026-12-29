@@ -20,9 +20,19 @@ final class TeaBannerElement implements BlockEntityElement {
         boolean wall = TeaBannerBehavior.wall(controller.blockEntity().blockState);
         var kind = wall ? "wall" : "floor";
         var content = controller.content();
-        // Models are baked at quarter scale in the original mod's pose. Keep original yaw so the
-        // wall bracket mounts flush on facing.opposite() and the arm extends away from the wall.
-        int yaw = switch (controller.facing()) {
+        // Models are baked at quarter scale in the original mod's pose. For wall banners resolve
+        // outward direction against the real sturdy wall face so the model never extends into a wall.
+        var facing = controller.facing();
+        if (wall) {
+            var be = controller.blockEntity();
+            if (be.world != null) {
+                try {
+                    facing = TeaBannerBehavior.resolveWallOutward((org.bukkit.World) be.world.world().platformWorld(),
+                            be.world.world().minecraftWorld(), facing, be.pos);
+                } catch (RuntimeException ignored) { }
+            }
+        }
+        int yaw = switch (facing) {
             case WEST -> -90; case NORTH -> 180; case EAST -> 90; default -> 0;
         };
         var rotation = new Quaternionf().rotateY((float)Math.toRadians(yaw));

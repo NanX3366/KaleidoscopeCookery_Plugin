@@ -58,8 +58,13 @@ final class TeaBannerController extends BlockEntityController {
             REMOVED.remove(new PosKey(world.getUID(), p.x(), p.y(), p.z()));
             Direction pending = behavior.consumePendingFacing(world.getUID(), p);
             if (pending != null && pending.axis().isHorizontal()) {
+                boolean changed = this.facing != pending;
                 this.facing = pending;
                 markUnsaved();
+                // CE can activate the renderer before onLoad() on chunk activation paths;
+                // rebuild display packets so facing is never stuck at the default.
+                element.refresh();
+                if (changed) TrackedPlayers.forEach(blockEntity, element::update);
             }
         }
     }
@@ -125,6 +130,8 @@ final class TeaBannerController extends BlockEntityController {
                 if (parsed.axis().isHorizontal()) facing = parsed;
             } catch (IllegalArgumentException ignored) { }
         }
+        element.refresh();
+        TrackedPlayers.forEach(blockEntity, element::update);
     }
     @Override public void loadCustomDataFromItem(Item item) { replace(TeaBannerState.fromItem(item)); }
 }

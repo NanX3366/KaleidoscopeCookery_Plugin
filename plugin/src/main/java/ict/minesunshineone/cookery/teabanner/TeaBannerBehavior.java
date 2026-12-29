@@ -126,6 +126,23 @@ public final class TeaBannerBehavior extends BukkitBlockBehavior implements Enti
         Object below = BlockGetterProxy.INSTANCE.getBlockState(level, pos);
         return BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.isFaceSturdy(below,level,pos,DirectionUtils.toNMSDirection(towardSupport.opposite()),SupportTypeProxy.FULL);
     }
+    // Outward direction from the supporting wall to the banner. Validate against actual sturdy
+    // neighbor faces so a default/stale controller facing cannot point the model into the wall.
+    static Direction resolveWallOutward(org.bukkit.World bukkitWorld, Object level, Direction suggested, BlockPos p) {
+        if (level == null) return suggested;
+        if (bukkitWorld != null && !Bukkit.isOwnedByCurrentRegion(bukkitWorld, p.x() >> 4, p.z() >> 4)) return suggested;
+        if (suggested != null && suggested.axis().isHorizontal() && wallFaceSturdy(level, p, suggested)) return suggested;
+        for (Direction candidate : new Direction[]{Direction.SOUTH, Direction.NORTH, Direction.EAST, Direction.WEST}) {
+            if (wallFaceSturdy(level, p, candidate)) return candidate;
+        }
+        return suggested;
+    }
+    private static boolean wallFaceSturdy(Object level, BlockPos p, Direction outward) {
+        Object neighborPos = LocationUtils.toBlockPos(p.relative(outward.opposite()));
+        Object neighbor = BlockGetterProxy.INSTANCE.getBlockState(level, neighborPos);
+        return BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.isFaceSturdy(neighbor, level, neighborPos,
+                DirectionUtils.toNMSDirection(outward), SupportTypeProxy.FULL);
+    }
     @Override public boolean canSurvive(Object block, Object[] args) {
         var state = BlockStateUtils.getOptionalCustomBlockState(args[0]).orElse(null);
         if (state == null) return false;

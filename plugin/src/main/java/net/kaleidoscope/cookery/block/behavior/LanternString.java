@@ -233,7 +233,7 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
         @Override public void loadCustomData(CompoundTag tag) {
             links.clear(); lights.clear();
             var data = tag.getList(DATA);
-            if (data == null) return;
+            if (data == null) { refreshAfterDataLoad(); return; }
             for (var entry : data) if (entry instanceof CompoundTag row && links.size() < MAX_LINKS) {
                 var pos = BlockPos.of(row.getLong("end",blockEntity.pos.asLong()));
                 if (!pos.equals(blockEntity.pos) && near(pos,blockEntity.pos)) try {
@@ -249,6 +249,15 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
                 } catch (IllegalArgumentException ignored) { }
             }
             if (!links.isEmpty()) this.ticker.wakeUp();
+            refreshAfterDataLoad();
+        }
+        private void refreshAfterDataLoad() {
+            // If renderer.activate() already built strands before NBT was applied, rebuild and re-send
+            // so lamps/cords never disappear from a post-activate loadCustomData call.
+            if (strands.isEmpty()) return;
+            TrackedPlayers.forEach(blockEntity, this::hide);
+            rebuildStrands();
+            TrackedPlayers.forEach(blockEntity, this::show);
         }
         @Override public <C extends BlockEntityController> BlockEntityTicker<C> createBlockEntityTicker(CEWorld w, ImmutableBlockState state) {
             return createTickerHelper(this.ticker);
@@ -275,7 +284,15 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
                     }
                 }
             }
-            if (strands.isEmpty()) return;
+            if (strands.isEmpty()) {
+                // Self-heal strands for origin knots only; peer knots intentionally render nothing.
+                boolean origin = false;
+                for (var l : links.values()) { if (l.origin) { origin = true; break; } }
+                if (!origin) return;
+                rebuildStrands();
+                if (!strands.isEmpty()) TrackedPlayers.forEach(blockEntity, this::show);
+                else return;
+            }
             var viewers = TrackedPlayers.snapshotInRange(blockEntity,2);
             if (viewers.isEmpty()) return;
             float angle = world().isThundering() ? .21f : world().hasStorm() ? .13f : .05f;
@@ -287,11 +304,12 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
         }
         @Override public boolean hasElement() { return true; }
         @Override public void gatherElements(Consumer<BlockEntityElement> sink) { sink.accept(this); }
-        @Override public void activate() {
+        private void rebuildStrands() {
             strands.clear();
             Vector from = point(blockEntity.pos,face(blockEntity.blockState));
             links.forEach((p,l) -> { if (l.origin) strands.add(new Strand(from,point(p,l.face),p)); });
         }
+        @Override public void activate() { rebuildStrands(); }
         @Override public void show(Player player) { for (var s : strands) s.display.show(player); }
         @Override public void update(Player player) { for (var s : strands) s.display.update(player); }
         @Override public void hide(Player player) { for (var s : strands) s.display.hide(player); }
@@ -322,6 +340,10 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
         private void build(ItemDisplaySet.Batch batch, Vector[] curve, double next) {
             var rope = InventoryUtils.createOrEmpty(Key.of("show:kaleidoscopecookery/lantern_cord"));
             var lamp = InventoryUtils.createOrEmpty(Key.of("show:kaleidoscopecookery/lantern_lamp"));
+            if (lamp.isEmpty()) {
+                // Fallback if lantern_string_lamp.yml was kept stale or skipped by CE, never hide lamp slots silently.
+                lamp = InventoryUtils.createOrEmpty(Key.of("show:kaleidoscopecookery/red_lantern"));
+            }
             int index=cords;
             for (int j=0;j<cords;j++) {
                 var v = curve[j+1].clone().subtract(curve[j]);
@@ -333,7 +355,7 @@ public final class LanternString extends BukkitBlockBehavior implements EntityBl
                     // The display origin is the hanging loop; the lamp body is half a block below it.
                     Vector hook = curve[j].clone().add(v.clone().multiply(next/size));
                     this.lamps.add(new BlockPos(hook.getBlockX(), (int) Math.floor(hook.getY() - .5), hook.getBlockZ()));
-                    set(batch,index++,at(hook).item(lamp).brightness(0x00f000f0));
+                    set(batch,index++,at(hook).item(lamp).scale(1f,1f,1f).brightness(0x00f000f0));
                     next+=1.25;
                 }
                 next-=size;
