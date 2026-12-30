@@ -80,10 +80,11 @@ entries:
       'stage_5_up': minecraft:block/custom/cook/crop/rice/stage4_up
       'stage_6_up': minecraft:block/custom/cook/crop/rice/stage6_up
       'stage_7_up': minecraft:block/custom/cook/crop/rice/stage7_up
+  # 番茄/辣椒/生菜载体使用 note_block 而非 tripwire：绊线在原版水平 updateShape 中会因邻居方块被破坏而改写连接属性变体，导致左键破坏时周围作物短暂变成其他变体/原版绊线外观而闪烁；音符盒水平 updateShape 原样返回状态且池容量充足，同时保留区块原生模型渲染。
   - file: configuration/crop/crops.yml
     block: kaleidoscopecookery:tomato_crop
     group: farmland
-    pool: tripwire
+    pool: note_block
     models:
       'stage_0': minecraft:block/custom/cook/crop/tomato/stage0
       'stage_1': minecraft:block/custom/cook/crop/tomato/stage0
@@ -96,7 +97,7 @@ entries:
   - file: configuration/crop/crops.yml
     block: kaleidoscopecookery:chili_crop
     group: farmland
-    pool: tripwire
+    pool: note_block
     models:
       'stage_0': minecraft:block/custom/cook/crop/chili/stage0
       'stage_1': minecraft:block/custom/cook/crop/chili/stage0
@@ -109,7 +110,7 @@ entries:
   - file: configuration/crop/crops.yml
     block: kaleidoscopecookery:lettuce_crop
     group: farmland
-    pool: tripwire
+    pool: note_block
     models:
       'stage_0': minecraft:block/custom/cook/crop/lettuce/stage0
       'stage_1': minecraft:block/custom/cook/crop/lettuce/stage1

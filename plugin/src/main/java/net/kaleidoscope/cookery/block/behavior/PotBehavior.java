@@ -209,16 +209,15 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
         return item.isEmpty() ? null : item.id();
     }
 
-    // 主手匹配盛装容器即可盛出，按主手容器数量取走对应份数；一锅多份时剩余份数留在锅中可继续盛出，背包中的碗不补齐。
+    // 原版按手中的指定容器或标签成员整锅领取；背包中的碗不能补齐不足的主手堆叠。
     private InteractionResult handleExtractDish(UseOnContext context, PotController controller, Player player, InteractionHand hand) {
         Item preview = controller.peekResult();
         if (preview.isEmpty()) return InteractionResult.PASS;
         Key carrier = controller.resultCarrier();
         Key carrierTag = controller.resultCarrierTag();
-        int totalPortions = controller.resultCount();
+        int servings = controller.resultCount();
         Item held = player.getItemInHand(hand);
-        int servings = PotServing.servablePortions(carrier, carrierTag, servingItemId(held), held.count(), totalPortions);
-        if (servings <= 0) {
+        if (!PotServing.covers(carrier, carrierTag, servingItemId(held), held.count(), servings)) {
             player.sendActionBar(Localization.componentWithReplacement(
                     MessageKeys.POT_NEED_BOWL, "%s", ItemNames.displayName(carrier)));
             return InteractionResult.SUCCESS_AND_CANCEL;
@@ -238,23 +237,22 @@ public final class PotBehavior extends BukkitBlockBehavior implements EntityBloc
                 || !actor.isValid() || actor.isDead() || !owner.isValid()
                 || context.getLevel().storageWorld().getBlockEntityAtIfLoaded(pos, false) != owner
                 || !Objects.equals(controller.resultCarrier(), carrier)
-                || !Objects.equals(controller.resultCarrierTag(), carrierTag) || controller.resultCount() != totalPortions
+                || !Objects.equals(controller.resultCarrierTag(), carrierTag) || controller.resultCount() != servings
                 || !ItemMatch.is(controller.peekResult(), preview.id()) || event.dish() == null || event.dish().isEmpty()) {
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
         held = player.getItemInHand(hand);
-        int liveServings = PotServing.servablePortions(carrier, carrierTag, servingItemId(held), held.count(), totalPortions);
-        if (liveServings <= 0) {
+        if (!PotServing.covers(carrier, carrierTag, servingItemId(held), held.count(), servings)) {
             return InteractionResult.SUCCESS_AND_CANCEL;
         }
         Item dish = BukkitItemManager.instance().wrap(event.dish());
         if (dish.isEmpty()) return InteractionResult.SUCCESS_AND_CANCEL;
-        if (carrier != null) InventoryUtils.shrinkHeld(player, held, liveServings);
+        if (carrier != null) InventoryUtils.shrinkHeld(player, held, servings);
         var grade = controller.grade();
-        controller.consumeResult(liveServings);
-        if (grade != null) player.sendActionBar(grade.tip(liveServings));
+        controller.consumeResult(servings);
+        if (grade != null) player.sendActionBar(grade.tip(servings));
         // Keep one-item deliveries for nonstackable custom outputs.
-        for (int i = 0; i < liveServings; i++) InventoryUtils.giveOrHold(player, hand, dish.copyWithCount(1));
+        for (int i = 0; i < servings; i++) InventoryUtils.giveOrHold(player, hand, dish.copyWithCount(1));
         context.getLevel().playBlockSound(Vec3d.atCenterOf(pos), SOUND_ITEM_PICKUP, 0.2f, 1.0f);
         player.swingHand(hand);
         return InteractionResult.SUCCESS_AND_CANCEL;

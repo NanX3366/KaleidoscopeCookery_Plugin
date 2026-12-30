@@ -3,7 +3,7 @@ package ict.minesunshineone.cookery.dish;
 import net.kaleidoscope.cookery.util.InteractGuard;
 import net.kaleidoscope.cookery.util.InventoryUtils;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
-import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
+import net.kaleidoscope.lib.block.TabletopBehavior;
 import net.momirealms.craftengine.core.block.*;
 import net.momirealms.craftengine.core.entity.player.InteractionResult;
 import net.momirealms.craftengine.core.entity.player.InteractionHand;
@@ -17,9 +17,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.block.BlockBreakEvent;
 
 /** The source pot is picked up whole; it is never eaten as a placed dish. */
-public final class SourceMilkTeaBehavior extends BukkitBlockBehavior implements BlockShape {
+public final class SourceMilkTeaBehavior extends TabletopBehavior implements BlockShape {
     public static final Key TYPE=Key.of("kaleidoscopecookery:source_milk_tea");
-    private final Object shape=ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(0,0,0,1,7/16d,1));
+    private final Object shape=ShapesProxy.INSTANCE.create(AABBProxy.INSTANCE.newInstance(3/16d,0,3/16d,13/16d,10/16d,13/16d));
     public SourceMilkTeaBehavior(BlockDefinition block){super(block);}
     @Override public ImmutableBlockState updateStateForPlacement(net.momirealms.craftengine.core.world.context.BlockPlaceContext context,ImmutableBlockState state){return state.with(state.<net.momirealms.craftengine.core.util.Direction>getProperty("facing"),context.getHorizontalDirection().opposite());}
     private static boolean ready(Player player,Location at,ImmutableBlockState state){return Bukkit.isOwnedByCurrentRegion(player)&&Bukkit.isOwnedByCurrentRegion(at)&&player.isValid()&&!player.isDead()&&player.getWorld()==at.getWorld()&&player.getGameMode()!=GameMode.SPECTATOR&&CraftEngineBlocks.getCustomBlockState(at.getBlock())==state;}

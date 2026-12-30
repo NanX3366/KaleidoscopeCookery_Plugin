@@ -1,4 +1,8 @@
 # Source: KaleidoscopeCookery 4d39e36c, red_lantern. See licenses/source_red_lantern.
+# A piston base hides the floor on vanilla clients. Unlit campfires ignore signal_fire
+# visually; reserve only the dry, south-facing (unrotated) variant.
+block_state_mappings:
+  "minecraft:campfire[facing=south,lit=false,signal_fire=true,waterlogged=false]": "minecraft:campfire[facing=south,lit=false,signal_fire=false,waterlogged=false]"
 blocks:
   kaleidoscopecookery:red_lantern:
     settings:
@@ -10,9 +14,6 @@ blocks:
       can_occlude: false
       is_view_blocking: false
       is_suffocating: false
-      # Match collision/support to visual carrier oxidized_copper_lantern[hanging=true] (same on client and server, no jitter).
-      collision_shape: "minecraft:oxidized_copper_lantern[hanging=true,waterlogged=false]"
-      support_shape: "minecraft:oxidized_copper_lantern[hanging=true,waterlogged=false]"
       block_light: 0
       luminance: 14
       sounds:
@@ -22,11 +23,8 @@ blocks:
         hit: minecraft:block.wool.hit
         fall: minecraft:block.wool.fall
     state:
-      # Like reference pack: non-occluding lantern visual state + transparent block model + ItemDisplay model, tiny hidden hitbox.
-      state: "minecraft:oxidized_copper_lantern[hanging=true,waterlogged=false]"
-      transparent: true
-      entity_renderer:
-        item: show:kaleidoscopecookery/red_lantern
+      state: "minecraft:campfire[facing=south,lit=false,signal_fire=true,waterlogged=false]"
+      model: kaleidoscope_cookery:block/red_lantern
     loot:
       template: default:loot_table/self
 items:
@@ -40,11 +38,6 @@ items:
     behavior:
       type: block_item
       block: kaleidoscopecookery:red_lantern
-  show:kaleidoscopecookery/red_lantern:
-    data:
-      item_name: <!i><white><lang:block.kaleidoscopecookery.red_lantern>
-    material: minecraft:paper
-    model: kaleidoscope_cookery:block/red_lantern
 recipes:
   kaleidoscopecookery:craft_red_lantern:
     unlock_on_ingredient_obtained: false

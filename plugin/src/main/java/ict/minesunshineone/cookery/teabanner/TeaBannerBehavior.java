@@ -1,6 +1,7 @@
 package ict.minesunshineone.cookery.teabanner;
 
 import net.kaleidoscope.cookery.util.InventoryUtils;
+import net.kaleidoscope.lib.block.ClientShapes;
 import net.momirealms.craftengine.bukkit.api.BukkitAdaptor;
 import net.momirealms.craftengine.bukkit.api.CraftEngineBlocks;
 import net.momirealms.craftengine.bukkit.block.behavior.BukkitBlockBehavior;
@@ -45,13 +46,14 @@ import org.bukkit.Sound;
 import org.bukkit.SoundCategory;
 import org.bukkit.inventory.EquipmentSlot;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Stateful original Tea Banner; only the outline is solid to ray tests. */
-public final class TeaBannerBehavior extends BukkitBlockBehavior implements EntityBlock, BlockShape {
+public final class TeaBannerBehavior extends BukkitBlockBehavior implements EntityBlock, BlockShape, ClientShapes.Variants {
     public static final Key TYPE = Key.of("kaleidoscopecookery:tea_banner");
     private static final Key LOOT = Key.of("kaleidoscopecookery:tea_banner_state");
     private static final long PENDING_TTL_NANOS = 5_000_000_000L;
@@ -110,11 +112,21 @@ public final class TeaBannerBehavior extends BukkitBlockBehavior implements Enti
         return Direction.NORTH;
     }
 
+    @Override public List<Object> shapes(ImmutableBlockState state) {
+        return wall(state) ? List.of(longX, longZ) : List.of();
+    }
+    @Override public Object current(BlockEntity entity) {
+        var controller = entity.controller.get(TeaBannerController.class, controllerId);
+        return controller == null ? null : wallOutline(controller.facing());
+    }
+    @Override public Object collision(Object outline) { return empty; }
+    private Object wallOutline(Direction facing) { return facing.axis() == Direction.Axis.X ? longX : longZ; }
+
     private Object outline(Object raw, Object world, Object pos) {
         var state = BlockStateUtils.getOptionalCustomBlockState(raw).orElse(null);
         if (state == null || !wall(state)) return floor;
         Direction facing = pos == null ? Direction.NORTH : facingAt(world, LocationUtils.fromBlockPos(pos));
-        return facing.axis()==Direction.Axis.X ? longX : longZ;
+        return wallOutline(facing);
     }
     @Override public Object getShape(Object block, Object state, Object world, Object pos, Object ctx) { return outline(state, world, pos); }
     @Override public Object getCollisionShape(Object block, Object state, Object world, Object pos, Object ctx) { return empty; }
@@ -125,23 +137,6 @@ public final class TeaBannerBehavior extends BukkitBlockBehavior implements Enti
         Object pos = LocationUtils.toBlockPos(p.relative(towardSupport));
         Object below = BlockGetterProxy.INSTANCE.getBlockState(level, pos);
         return BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.isFaceSturdy(below,level,pos,DirectionUtils.toNMSDirection(towardSupport.opposite()),SupportTypeProxy.FULL);
-    }
-    // Outward direction from the supporting wall to the banner. Validate against actual sturdy
-    // neighbor faces so a default/stale controller facing cannot point the model into the wall.
-    static Direction resolveWallOutward(org.bukkit.World bukkitWorld, Object level, Direction suggested, BlockPos p) {
-        if (level == null) return suggested;
-        if (bukkitWorld != null && !Bukkit.isOwnedByCurrentRegion(bukkitWorld, p.x() >> 4, p.z() >> 4)) return suggested;
-        if (suggested != null && suggested.axis().isHorizontal() && wallFaceSturdy(level, p, suggested)) return suggested;
-        for (Direction candidate : new Direction[]{Direction.SOUTH, Direction.NORTH, Direction.EAST, Direction.WEST}) {
-            if (wallFaceSturdy(level, p, candidate)) return candidate;
-        }
-        return suggested;
-    }
-    private static boolean wallFaceSturdy(Object level, BlockPos p, Direction outward) {
-        Object neighborPos = LocationUtils.toBlockPos(p.relative(outward.opposite()));
-        Object neighbor = BlockGetterProxy.INSTANCE.getBlockState(level, neighborPos);
-        return BlockBehaviourProxy.BlockStateBaseProxy.INSTANCE.isFaceSturdy(neighbor, level, neighborPos,
-                DirectionUtils.toNMSDirection(outward), SupportTypeProxy.FULL);
     }
     @Override public boolean canSurvive(Object block, Object[] args) {
         var state = BlockStateUtils.getOptionalCustomBlockState(args[0]).orElse(null);

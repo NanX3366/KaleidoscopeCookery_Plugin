@@ -16,12 +16,15 @@ import net.kaleidoscope.cookery.block.listener.PotStirListener;
 import net.kaleidoscope.cookery.block.listener.TrashCanRespawnListener;
 import net.kaleidoscope.cookery.block.behavior.RecipeDisplayBehavior;
 import net.kaleidoscope.cookery.block.behavior.SteamerBehavior;
+import net.kaleidoscope.cookery.block.behavior.KitchenShapes;
+import ict.minesunshineone.cookery.teacup.TeaTrayShapes;
 import net.kaleidoscope.cookery.block.entity.FruitBasketController;
 import net.kaleidoscope.cookery.block.entity.MillstoneController;
 import net.kaleidoscope.cookery.block.entity.ScarecrowController;
 import net.kaleidoscope.cookery.block.entity.TrashCanController;
 import net.kaleidoscope.cookery.block.entity.render.ItemDisplaySet;
 import net.kaleidoscope.cookery.hud.CookeryBlockHudProvider;
+import net.kaleidoscope.cookery.entity.CandiedSkewerTemptListener;
 import net.kaleidoscope.cookery.entity.cat.FruitBasketCatGoal;
 import net.kaleidoscope.cookery.entity.cat.FruitBasketCatListener;
 import net.kaleidoscope.cookery.item.listener.CaterpillarListener;
@@ -93,7 +96,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
     private volatile AdvancementTracker advancementTracker;
     private BaoziThrowListener baoziThrows;
     private SteamerTransientBlockListener steamerTransients;
-    private ict.minesunshineone.cookery.teacup.TeaTrayShapes teaTrayShapes;
+    private TeaTrayShapes teaTrayShapes;
     private net.kaleidoscope.lib.block.StateBlockShape steamerShapes;
     private final List<net.kaleidoscope.lib.block.StateBlockShape> blockShapes = new ArrayList<>();
     private net.kaleidoscope.lib.block.NativeShapeUnload shapeUnload;
@@ -141,15 +144,10 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         this.effectRuntime = new KitchenEffectRuntime(this);
         ClientEnhancedHandshake.instance().ensureStarted(this);
         ClientShapes.instance().start(this);
-        ClientShapes.instance().register(this, net.kaleidoscope.cookery.block.behavior.SteamerBehavior.class,
-                ict.minesunshineone.cookery.bench.LongBenchBehavior.class,
-                net.kaleidoscope.cookery.block.behavior.LanternString.class,
-                net.kaleidoscope.cookery.block.behavior.TeapotBehavior.class,
-                net.kaleidoscope.cookery.block.behavior.OilPotBehavior.class,
-                net.kaleidoscope.cookery.block.behavior.CropHarvestBehavior.class,
-                net.kaleidoscope.cookery.block.behavior.RiceCropBehavior.class,
-                ict.minesunshineone.cookery.crop.TeaTreeBehavior.class,
-                net.kaleidoscope.cookery.block.behavior.CandiedSkewerBlockBehavior.class);
+        ClientShapes.instance().register(this, TeaTrayShapes.STATE_SHAPES.toArray(Class<?>[]::new));
+        ClientShapes.instance().register(this, ict.minesunshineone.cookery.teacup.TeaTrayBehavior.class,
+                SteamerBehavior.class, net.kaleidoscope.cookery.block.behavior.CropHarvestBehavior.class,
+                net.kaleidoscope.cookery.block.behavior.RiceCropBehavior.class);
         TrashCanController.startSeatTracking(this);
         BlockHudService.instance().register(this, 0, new CookeryBlockHudProvider());
         RecipeMenuConfig.load();
@@ -179,6 +177,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         getServer().getPluginManager().registerEvents(new CustomBlockPlaceProtectionListener(), this);
         PlacementGuard.register(this);
         getServer().getPluginManager().registerEvents(new FruitBasketCatListener(this), this);
+        getServer().getPluginManager().registerEvents(new CandiedSkewerTemptListener(), this);
         getServer().getPluginManager().registerEvents(new TrashCanListener(), this);
         if (UniverseSpigotUtil.isUniverseSpigot()) {
             getServer().getPluginManager().registerEvents(new TrashCanLandListener(), this);
@@ -190,6 +189,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         getServer().getPluginManager().registerEvents(new DisplayTrackingListener(), this);
         getServer().getPluginManager().registerEvents(new net.kaleidoscope.cookery.item.listener.HamBat(), this);
         getServer().getPluginManager().registerEvents(new LunchBagListener(), this);
+        new net.kaleidoscope.cookery.item.listener.FarmerArmorEffectListener(this).register();
         getServer().getPluginManager().registerEvents(new net.kaleidoscope.cookery.item.RecipeBinder(), this);
         getServer().getPluginManager().registerEvents(new net.kaleidoscope.cookery.item.CookeryManual(this), this);
         getServer().getPluginManager().registerEvents(new CraftEngineRegistryCheckListener(this), this);
@@ -205,7 +205,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
         Conditions.register();
         BlockBehaviors.register();
         ItemBehaviors.register();
-        teaTrayShapes = new ict.minesunshineone.cookery.teacup.TeaTrayShapes();
+        teaTrayShapes = new TeaTrayShapes();
         getServer().getPluginManager().registerEvents(teaTrayShapes, this);
         teaTrayShapes.bind();
         steamerShapes = net.kaleidoscope.cookery.block.behavior.SteamerShapes.create();
@@ -221,11 +221,7 @@ public final class KaleidoscopeCookeryPlugin extends JavaPlugin implements Featu
                 net.kaleidoscope.cookery.block.behavior.RiceCropBehavior::growthAge, 7);
         blockShapes.add(new net.kaleidoscope.lib.block.StateBlockShape("kaleidoscopecookery:rice_crop",
                 net.kaleidoscope.cookery.block.behavior.RiceCropBehavior::outline, false));
-        // Stock clients walk on the carrier. A taller server collision causes movement rollbacks.
-        blockShapes.add(net.kaleidoscope.lib.block.StateBlockShape.outlineOnly("kaleidoscopecookery:teapot",
-                new double[][]{{3, 0, 3, 13, 6, 13}, {5, 6, 5, 11, 8, 11}}));
-        blockShapes.add(net.kaleidoscope.lib.block.StateBlockShape.outlineOnly("kaleidoscopecookery:oil_pot",
-                new double[][]{{5, 0, 5, 11, 10, 11}}));
+        KitchenShapes.add(this, blockShapes);
         for (var shape : blockShapes) {
             getServer().getPluginManager().registerEvents(shape, this);
             shape.bind();
