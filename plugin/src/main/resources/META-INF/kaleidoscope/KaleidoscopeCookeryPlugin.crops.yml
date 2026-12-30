@@ -45,80 +45,11 @@ reserve:
   weeping_vines:
     - 'weeping_vines[id=kaleidoscope/hidden_weeping_vine]'
 entries:
-  - file: configuration/crop/rice.yml
-    block: kaleidoscopecookery:rice_crop
-    group: rice
-    pool: kelp
-    models:
-      'stage_0_down': minecraft:block/custom/cook/crop/rice/stage0_down
-      'stage_1_down': minecraft:block/custom/cook/crop/rice/stage0_down
-      'stage_2_down': minecraft:block/custom/cook/crop/rice/stage2_down
-      'stage_3_down': minecraft:block/custom/cook/crop/rice/stage2_down
-      'stage_4_down': minecraft:block/custom/cook/crop/rice/stage4_down
-      'stage_5_down': minecraft:block/custom/cook/crop/rice/stage4_down
-      'stage_6_down': minecraft:block/custom/cook/crop/rice/stage6_down
-      'stage_7_down': minecraft:block/custom/cook/crop/rice/stage7_down
-  - file: configuration/crop/rice.yml
-    block: kaleidoscopecookery:rice_crop
-    group: rice
-    pool: tripwire
-    models:
-      'stage_0_middle': minecraft:block/custom/cook/crop/rice/stage0_middle
-      'stage_1_middle': minecraft:block/custom/cook/crop/rice/stage0_middle
-      'stage_2_middle': minecraft:block/custom/cook/crop/rice/stage2_middle
-      'stage_3_middle': minecraft:block/custom/cook/crop/rice/stage2_middle
-      'stage_4_middle': minecraft:block/custom/cook/crop/rice/stage4_middle
-      'stage_5_middle': minecraft:block/custom/cook/crop/rice/stage4_middle
-      'stage_6_middle': minecraft:block/custom/cook/crop/rice/stage6_middle
-      'stage_7_middle': minecraft:block/custom/cook/crop/rice/stage7_middle
-  - file: configuration/crop/rice.yml
-    block: kaleidoscopecookery:rice_crop
-    group: rice
-    pool: tripwire
-    models:
-      'stage_4_up': minecraft:block/custom/cook/crop/rice/stage4_up
-      'stage_5_up': minecraft:block/custom/cook/crop/rice/stage4_up
-      'stage_6_up': minecraft:block/custom/cook/crop/rice/stage6_up
-      'stage_7_up': minecraft:block/custom/cook/crop/rice/stage7_up
-  - file: configuration/crop/crops.yml
-    block: kaleidoscopecookery:tomato_crop
-    group: farmland
-    pool: tripwire
-    models:
-      'stage_0': minecraft:block/custom/cook/crop/tomato/stage0
-      'stage_1': minecraft:block/custom/cook/crop/tomato/stage0
-      'stage_2': minecraft:block/custom/cook/crop/tomato/stage2
-      'stage_3': minecraft:block/custom/cook/crop/tomato/stage3
-      'stage_4': minecraft:block/custom/cook/crop/tomato/stage4
-      'stage_5': minecraft:block/custom/cook/crop/tomato/stage5
-      'stage_6': minecraft:block/custom/cook/crop/tomato/stage6
-      'stage_7': minecraft:block/custom/cook/crop/tomato/stage7
-  - file: configuration/crop/crops.yml
-    block: kaleidoscopecookery:chili_crop
-    group: farmland
-    pool: tripwire
-    models:
-      'stage_0': minecraft:block/custom/cook/crop/chili/stage0
-      'stage_1': minecraft:block/custom/cook/crop/chili/stage0
-      'stage_2': minecraft:block/custom/cook/crop/chili/stage2
-      'stage_3': minecraft:block/custom/cook/crop/chili/stage3
-      'stage_4': minecraft:block/custom/cook/crop/chili/stage4
-      'stage_5': minecraft:block/custom/cook/crop/chili/stage5
-      'stage_6': minecraft:block/custom/cook/crop/chili/stage6
-      'stage_7': minecraft:block/custom/cook/crop/chili/stage7
-  - file: configuration/crop/crops.yml
-    block: kaleidoscopecookery:lettuce_crop
-    group: farmland
-    pool: tripwire
-    models:
-      'stage_0': minecraft:block/custom/cook/crop/lettuce/stage0
-      'stage_1': minecraft:block/custom/cook/crop/lettuce/stage1
-      'stage_2': minecraft:block/custom/cook/crop/lettuce/stage2
-      'stage_3': minecraft:block/custom/cook/crop/lettuce/stage2
-      'stage_4': minecraft:block/custom/cook/crop/lettuce/stage4
-      'stage_5': minecraft:block/custom/cook/crop/lettuce/stage5
-      'stage_6': minecraft:block/custom/cook/crop/lettuce/stage6
-      'stage_7': minecraft:block/custom/cook/crop/lettuce/stage7
+  # 农田作物与水稻不加入 tripwire 等载体池投影（参考酒馆葡萄果实实现）：
+  # 保留原生固定/隐藏共享载体（potatoes[age=6]、hidden_kelp_wet、light）+ transparent: true + entity_renderer，
+  # 模型只由展示实体按生长阶段渲染，水平破坏相邻方块不会触发绊线变体预测切换，左键破坏邻居不再闪烁；
+  # 非实心载体不影响相邻右键种植、光照判定与生长。
+
   - file: configuration/crop/source_tea_tree.yml
     block: kaleidoscopecookery:tea_tree
     group: tea-tree
